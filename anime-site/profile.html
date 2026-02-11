@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой профиль - AnimeWorld</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+            <div class="logo">
+                <a href="index.html" style="text-decoration: none; color: inherit;">
+                    <h1>🍥 AnimeWorld</h1>
+                </a>
+            </div>
+            <div class="nav-links">
+                <a href="index.html">Главная</a>
+            </div>
+            <div class="nav-controls">
+                <div id="userMenu" class="user-menu"></div>
+                <div class="theme-switcher">
+                    <button class="theme-btn" data-theme="default" onclick="setTheme('default')" title="Светлая">☀️</button>
+                    <button class="theme-btn" data-theme="dark" onclick="setTheme('dark')" title="Тёмная">🌙</button>
+                    <button class="theme-btn" data-theme="blue" onclick="setTheme('blue')" title="Синяя">🔵</button>
+                    <button class="theme-btn" data-theme="purple" onclick="setTheme('purple')" title="Фиолетовая">🟣</button>
+                    <button class="theme-btn" data-theme="cyberpunk" onclick="setTheme('cyberpunk')" title="Киберпанк">🤖</button>
+                    <button class="theme-btn" data-theme="sunset" onclick="setTheme('sunset')" title="Закат">🌅</button>
+                    <button class="theme-btn" data-theme="forest" onclick="setTheme('forest')" title="Лесная">🌲</button>
+                </div>
+                <button id="logoutBtn" style="padding:0.5rem 1rem; background:#ff7675; color:white; border:none; border-radius:20px;">Выйти</button>
+            </div>
+        </nav>
+    </header>
+
+    <div class="profile-container">
+        <div class="profile-header">
+            <div class="profile-avatar-wrapper">
+                <div id="profileAvatar" class="profile-avatar">
+                    <!-- Заполняется скриптом -->
+                </div>
+                <button id="changeAvatarBtn" class="change-avatar-btn" title="Сменить аватар">📷</button>
+            </div>
+            <div>
+                <h2 id="username">Загрузка...</h2>
+                <p id="email"></p>
+                <span id="roleBadge" class="admin-badge" style="display:none;">Администратор</span>
+            </div>
+        </div>
+
+        <!-- Вкладки профиля -->
+        <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+            <button id="tabInfoBtn" class="filter-btn active" style="flex:1;">👤 Информация</button>
+            <button id="tabFavoritesBtn" class="filter-btn" style="flex:1;">❤️ Избранное</button>
+            <button id="tabThemesBtn" class="filter-btn" style="flex:1;">🎨 Темы</button>
+        </div>
+
+        <!-- Вкладка: Информация -->
+        <div id="tabInfo" class="tab-content" style="background:white; padding:2rem; border-radius:20px;">
+            <h3>Мои списки</h3>
+            <div id="profileContent"></div>
+        </div>
+
+        <!-- Вкладка: Избранное -->
+        <div id="tabFavorites" class="tab-content" style="display: none; background:white; padding:2rem; border-radius:20px;">
+            <h3>❤️ Мои любимые аниме</h3>
+            <div id="favoritesList" class="anime-grid" style="grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));"></div>
+        </div>
+
+        <!-- Вкладка: Темы -->
+        <div id="tabThemes" class="tab-content" style="display: none; background:white; padding:2rem; border-radius:20px;">
+            <h3>🎨 Настройки внешнего вида</h3>
+            <p style="color: var(--text-light); margin-bottom: 1rem;">Выберите тему оформления. Тема сохраняется и применяется на всех страницах.</p>
+            <div class="theme-selector">
+                <button class="theme-option" data-theme="default" onclick="setTheme('default')">☀️ Светлая</button>
+                <button class="theme-option" data-theme="dark" onclick="setTheme('dark')">🌙 Тёмная</button>
+                <button class="theme-option" data-theme="blue" onclick="setTheme('blue')">🔵 Синяя</button>
+                <button class="theme-option" data-theme="purple" onclick="setTheme('purple')">🟣 Фиолетовая</button>
+                <button class="theme-option" data-theme="cyberpunk" onclick="setTheme('cyberpunk')">🤖 Киберпанк</button>
+                <button class="theme-option" data-theme="sunset" onclick="setTheme('sunset')">🌅 Закат</button>
+                <button class="theme-option" data-theme="forest" onclick="setTheme('forest')">🌲 Лесная</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        (function() {
+            "use strict";
+
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // Заполняем информацию
+            document.getElementById('username').textContent = user.username;
+            document.getElementById('email').textContent = user.email;
+
+            // Аватар
+            function updateAvatarDisplay() {
+                const avatarDiv = document.getElementById('profileAvatar');
+                if (user.avatar && user.avatar.startsWith('data:image')) {
+                    avatarDiv.innerHTML = `<img src="${user.avatar}" alt="avatar">`;
+                } else {
+                    avatarDiv.innerHTML = `<span style="font-size: 3rem;">${user.avatar || '👤'}</span>`;
+                }
+            }
+            updateAvatarDisplay();
+
+            // Бейдж админа
+            if (user.role === 'admin') {
+                document.getElementById('roleBadge').style.display = 'inline-block';
+                document.getElementById('profileContent').innerHTML = `
+                    <p style="margin-bottom:1rem;">👑 У вас права администратора</p>
+                    <button onclick="window.location.href='admin-panel.html'" style="padding:0.8rem 2rem; background:#6c5ce7; color:white; border:none; border-radius:10px;">Перейти в админ-панель</button>
+                `;
+            } else {
+                document.getElementById('profileContent').innerHTML = '<p>У вас пока нет добавленных аниме.</p>';
+            }
+
+            // ========== ИЗБРАННОЕ ==========
+            function loadFavorites() {
+                const container = document.getElementById('favoritesList');
+                if (!container) return;
+                const animeData = JSON.parse(localStorage.getItem('animeData') || '[]');
+                const favAnime = animeData.filter(a => user.favorites && user.favorites.includes(a.id));
+                if (favAnime.length === 0) {
+                    container.innerHTML = '<p style="color: #666;">Вы ещё не добавили аниме в избранное.</p>';
+                    return;
+                }
+                container.innerHTML = favAnime.map(a => {
+                    const imgSrc = a.image || window.generateSvgThumbnail?.(a.title) || 'https://via.placeholder.com/150x225?text=Anime';
+                    return `
+                        <div class="anime-card" onclick="window.location.href='video-player.html?id=${a.id}'">
+                            <img src="${imgSrc}" alt="${window.escapeHtml?.(a.title) || a.title}" onerror="this.src='${window.generateSvgThumbnail?.(a.title) || 'https://via.placeholder.com/150x225?text=Anime'}'">
+                            <div class="anime-info">
+                                <h3>${window.escapeHtml?.(a.title) || a.title}</h3>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // ========== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ==========
+            const tabInfoBtn = document.getElementById('tabInfoBtn');
+            const tabFavoritesBtn = document.getElementById('tabFavoritesBtn');
+            const tabThemesBtn = document.getElementById('tabThemesBtn');
+            const tabInfo = document.getElementById('tabInfo');
+            const tabFavorites = document.getElementById('tabFavorites');
+            const tabThemes = document.getElementById('tabThemes');
+
+            function activateTab(tabName) {
+                [tabInfo, tabFavorites, tabThemes].forEach(t => t.style.display = 'none');
+                [tabInfoBtn, tabFavoritesBtn, tabThemesBtn].forEach(b => b.classList.remove('active'));
+
+                if (tabName === 'info') {
+                    tabInfo.style.display = 'block';
+                    tabInfoBtn.classList.add('active');
+                } else if (tabName === 'favorites') {
+                    tabFavorites.style.display = 'block';
+                    tabFavoritesBtn.classList.add('active');
+                    loadFavorites();
+                } else if (tabName === 'themes') {
+                    tabThemes.style.display = 'block';
+                    tabThemesBtn.classList.add('active');
+                }
+            }
+
+            tabInfoBtn.addEventListener('click', () => activateTab('info'));
+            tabFavoritesBtn.addEventListener('click', () => activateTab('favorites'));
+            tabThemesBtn.addEventListener('click', () => activateTab('themes'));
+
+            // ========== СМЕНА АВАТАРА ==========
+            document.getElementById('changeAvatarBtn').addEventListener('click', function() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/*';
+                input.onchange = function(e) {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            const imageData = event.target.result;
+                            
+                            // Обновляем в users
+                            let users = JSON.parse(localStorage.getItem('users') || '[]');
+                            const userIndex = users.findIndex(u => u.id === user.id);
+                            if (userIndex !== -1) {
+                                users[userIndex].avatar = imageData;
+                                localStorage.setItem('users', JSON.stringify(users));
+                                
+                                // Обновляем currentUser
+                                user.avatar = imageData;
+                                localStorage.setItem('currentUser', JSON.stringify(user));
+                                
+                                // Обновляем отображение
+                                updateAvatarDisplay();
+                                // Обновляем меню в шапке
+                                if (window.updateUserMenu) window.updateUserMenu();
+                                if (window.showNotification) window.showNotification('✅ Аватар обновлён');
+                            }
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+                input.click();
+            });
+
+            // ========== ВЫХОД ==========
+            document.getElementById('logoutBtn').addEventListener('click', () => {
+                localStorage.removeItem('currentUser');
+                window.location.href = 'index.html';
+            });
+
+            // ========== ЗАГРУЗКА ТЕМЫ ==========
+            // Активная тема уже подсвечена через setTheme
+        })();
+    </script>
+</body>
+</html>

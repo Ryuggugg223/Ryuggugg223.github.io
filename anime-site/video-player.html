@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Смотреть аниме - AnimeWorld</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+            <div class="logo">
+                <a href="index.html"><h1>🍥 AnimeWorld</h1></a>
+            </div>
+            <button class="burger-btn" id="burgerBtn">
+                <span></span><span></span><span></span>
+            </button>
+            <div class="nav-links" id="navLinks">
+                <a href="index.html">Главная</a>
+            </div>
+            <div class="nav-controls">
+                <div id="userMenu" class="user-menu"></div>
+                <div class="theme-switcher">
+                    <button class="theme-btn" data-theme="default" onclick="setTheme('default')">☀️</button>
+                    <button class="theme-btn" data-theme="dark" onclick="setTheme('dark')">🌙</button>
+                    <button class="theme-btn" data-theme="blue" onclick="setTheme('blue')">🔵</button>
+                    <button class="theme-btn" data-theme="purple" onclick="setTheme('purple')">🟣</button>
+                    <button class="theme-btn" data-theme="cyberpunk" onclick="setTheme('cyberpunk')">🤖</button>
+                    <button class="theme-btn" data-theme="sunset" onclick="setTheme('sunset')">🌅</button>
+                    <button class="theme-btn" data-theme="forest" onclick="setTheme('forest')">🌲</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="video-container">
+        <div class="video-wrapper">
+            <!-- УБРАН АТРИБУТ controls! Полностью кастомный плеер -->
+            <video id="player">
+                <source id="videoSource" src="" type="video/mp4">
+            </video>
+
+            <!-- Кастомные контроллы -->
+            <div class="video-controls-overlay" id="videoControlsOverlay">
+                <div class="control-bar">
+                    <div class="control-group">
+                        <button id="playPauseBtn" class="ctrl-btn" title="Воспроизвести/Пауза">⏯️</button>
+                        <button id="lockBtn" class="ctrl-btn" title="Заблокировать управление">🔓</button>
+                    </div>
+                    <div class="control-group">
+                        <span id="currentTime">0:00</span>
+                        <span id="duration"> / 0:00</span>
+                    </div>
+                    <div class="control-group">
+                        <button id="speedBtn" class="ctrl-btn" title="Скорость">⏩</button>
+                        <div id="speedMenu" class="dropdown-menu">
+                            <button data-speed="0.5">0.5x</button>
+                            <button data-speed="1" class="active">1x</button>
+                            <button data-speed="1.5">1.5x</button>
+                            <button data-speed="2">2x</button>
+                        </div>
+                        <button id="fullscreenBtn" class="ctrl-btn" title="Полный экран">⛶</button>
+                    </div>
+                </div>
+                <div class="progress-bar-container">
+                    <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1">
+                </div>
+            </div>
+        </div>
+
+        <div class="video-info">
+            <h2 id="animeTitle">Загрузка...</h2>
+            <p id="animeDescription"></p>
+        </div>
+        <div class="episodes-list">
+            <h3>📋 Список серий</h3>
+            <div id="episodes"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        (function(){
+            "use strict";
+
+            // IndexedDB
+            let db;
+            const DB_NAME = 'AnimeWorldDB';
+            const DB_VERSION = 1;
+            const STORE_NAME = 'videos';
+
+            function initDB() {
+                return new Promise((resolve, reject) => {
+                    if (db) return resolve(db);
+                    const r = indexedDB.open(DB_NAME, DB_VERSION);
+                    r.onupgradeneeded = e => {
+                        const d = e.target.result;
+                        if (!d.objectStoreNames.contains(STORE_NAME)) {
+                            d.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        }
+                    };
+                    r.onsuccess = e => { db = e.target.result; resolve(db); };
+                    r.onerror = e => reject(e.target.error);
+                });
+            }
+
+            async function loadVideoFromDB(id) {
+                await initDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const store = tx.objectStore(STORE_NAME);
+                    const req = store.get(id);
+                    req.onsuccess = () => {
+                        if (req.result) {
+                            resolve(URL.createObjectURL(req.result.file));
+                        } else {
+                            reject('Видео не найдено');
+                        }
+                    };
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            // Данные аниме
+            const params = new URLSearchParams(window.location.search);
+            const animeId = parseInt(params.get('id'));
+            const episodeNum = parseInt(params.get('episode')) || 1;
+            const animeData = JSON.parse(localStorage.getItem('animeData') || '[]');
+            const anime = animeData.find(a => a.id === animeId);
+
+            if (!anime) {
+                document.getElementById('animeTitle').textContent = 'Аниме не найдено';
+                throw new Error('Anime not found');
+            }
+
+            document.getElementById('animeTitle').textContent = `${anime.title} - Серия ${episodeNum}`;
+            document.getElementById('animeDescription').textContent = anime.description || '';
+
+            const video = anime.videos?.find(v => v.episode === episodeNum);
+            const player = document.getElementById('player');
+            const source = document.getElementById('videoSource');
+            const seek = document.getElementById('seekBar');
+            const playBtn = document.getElementById('playPauseBtn');
+            const lockBtn = document.getElementById('lockBtn');
+            const fullscreenBtn = document.getElementById('fullscreenBtn');
+            const curTime = document.getElementById('currentTime');
+            const durSpan = document.getElementById('duration');
+            const speedMenu = document.getElementById('speedMenu');
+            const controls = document.getElementById('videoControlsOverlay');
+
+            // Очищаем и загружаем источник
+            source.removeAttribute('src');
+            player.load();
+
+            if (video) {
+                if (video.type === 'url') {
+                    source.src = video.url;
+                    player.load();
+                } else if (video.type === 'indexeddb' && video.id) {
+                    loadVideoFromDB(video.id)
+                        .then(url => { source.src = url; player.load(); })
+                        .catch(console.error);
+                }
+            }
+
+            // Генерируем список серий
+            let episodesHtml = '';
+            for (let i = 1; i <= (anime.episodes || 12); i++) {
+                const has = anime.videos?.some(v => v.episode === i);
+                episodesHtml += `<span class="episode-item ${i === episodeNum ? 'active' : ''}" onclick="window.location.href='video-player.html?id=${animeId}&episode=${i}'">
+                    Серия ${i}${has ? ' ✅' : ''}
+                </span>`;
+            }
+            document.getElementById('episodes').innerHTML = episodesHtml;
+
+            // ---------- КАСТОМНЫЕ КОНТРОЛЛЫ ----------
+            function formatTime(seconds) {
+                if (isNaN(seconds)) return '0:00';
+                const h = Math.floor(seconds / 3600);
+                const m = Math.floor((seconds % 3600) / 60);
+                const s = Math.floor(seconds % 60);
+                if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                return `${m}:${s.toString().padStart(2, '0')}`;
+            }
+
+            player.addEventListener('loadedmetadata', () => {
+                seek.max = player.duration;
+                durSpan.textContent = ' / ' + formatTime(player.duration);
+            });
+
+            player.addEventListener('timeupdate', () => {
+                seek.value = player.currentTime;
+                curTime.textContent = formatTime(player.currentTime);
+            });
+
+            seek.addEventListener('input', () => {
+                player.currentTime = parseFloat(seek.value);
+            });
+
+            // Play/Pause
+            playBtn.addEventListener('click', () => {
+                if (player.paused) {
+                    player.play();
+                } else {
+                    player.pause();
+                }
+            });
+
+            player.addEventListener('play', () => { playBtn.innerHTML = '⏸️'; });
+            player.addEventListener('pause', () => { playBtn.innerHTML = '⏯️'; });
+
+            // Lock
+            let locked = false;
+            lockBtn.addEventListener('click', () => {
+                locked = !locked;
+                lockBtn.innerHTML = locked ? '🔒' : '🔓';
+                // При блокировке отключаем все контроллы, кроме разблокировки
+                [playBtn, seek, speedBtn, fullscreenBtn].forEach(el => el.disabled = locked);
+            });
+
+            // Speed
+            speedMenu.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    player.playbackRate = parseFloat(btn.dataset.speed);
+                    speedMenu.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+
+            // Fullscreen
+            fullscreenBtn.addEventListener('click', () => {
+                const wrapper = document.querySelector('.video-wrapper');
+                if (wrapper.requestFullscreen) {
+                    wrapper.requestFullscreen();
+                } else if (wrapper.webkitRequestFullscreen) {
+                    wrapper.webkitRequestFullscreen();
+                } else if (wrapper.msRequestFullscreen) {
+                    wrapper.msRequestFullscreen();
+                }
+            });
+
+            // Автоскрытие контроллов
+            let hideTimer;
+            const wrapper = document.querySelector('.video-wrapper');
+
+            function showControls() {
+                controls.classList.add('visible');
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(() => {
+                    if (!locked) controls.classList.remove('visible');
+                }, 3000);
+            }
+
+            wrapper.addEventListener('mousemove', showControls);
+            wrapper.addEventListener('touchstart', showControls);
+            wrapper.addEventListener('mouseleave', () => {
+                if (!locked) controls.classList.remove('visible');
+            });
+
+            // Double Tap для перемотки +/- 10 сек
+            let lastTap = 0;
+            wrapper.addEventListener('click', (e) => {
+                const rect = wrapper.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const now = Date.now();
+                if (now - lastTap < 300) {
+                    if (x < rect.width / 2) {
+                        player.currentTime -= 10;
+                    } else {
+                        player.currentTime += 10;
+                    }
+                }
+                lastTap = now;
+            });
+
+            // Бургер-меню
+            const burger = document.getElementById('burgerBtn');
+            const nav = document.getElementById('navLinks');
+            if (burger && nav) {
+                burger.addEventListener('click', function () {
+                    this.classList.toggle('active');
+                    nav.classList.toggle('active');
+                    document.body.style.overflow = nav.classList.contains('active') ? 'hidden' : '';
+                });
+                nav.querySelectorAll('a').forEach(link => {
+                    link.addEventListener('click', () => {
+                        burger.classList.remove('active');
+                        nav.classList.remove('active');
+                        document.body.style.overflow = '';
+                    });
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
